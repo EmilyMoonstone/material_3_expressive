@@ -3,6 +3,7 @@
 Material 3 Expressive grouped button layout and overflow management.
 
 ## Current API (0.3.0)
+
 `children` has been removed. Provide `actions: List<ButtonGroupM3EAction>`.
 
 ```dart
@@ -17,6 +18,7 @@ ButtonGroupM3E(
 ```
 
 ## Actions
+
 ```dart
 class ButtonGroupM3EAction {
   const ButtonGroupM3EAction({
@@ -34,7 +36,9 @@ class ButtonGroupM3EAction {
 ```
 
 ## Group selection
+
 Enable segmented styling:
+
 ```dart
 int selectedIndex = 0;
 ButtonGroupM3E(
@@ -47,17 +51,21 @@ ButtonGroupM3E(
   ],
 )
 ```
+
 Shape rules when `groupSelection` is true:
+
 - Selected button: fully round.
 - First & last (unselected): round.
 - Middle unselected buttons: square.
 
 ## Overflow
+
 - `menu` (default): shows what fits + overflow trigger with remaining actions in a bottom sheet.
 - `scroll`: scrolls along main axis when constrained.
 - `none`: no handling (may overflow if parent allows).
 
 ## Other parameters
+
 - `type`: standard | connected (divider seams, zero spacing)
 - `shape`: square | round (base shape family)
 - `size`: xs | sm | md | lg | xl
@@ -66,7 +74,9 @@ Shape rules when `groupSelection` is true:
 - `equalizeWidths`: enforce min widths per size for even visual rhythm.
 
 ## Versioning
+
 0.3.0 – BREAKING: removed `children`. Use `actions`.
 
 ## License
+
 See LICENSE.

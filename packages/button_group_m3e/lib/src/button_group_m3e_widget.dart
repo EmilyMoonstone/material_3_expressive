@@ -690,71 +690,13 @@ class _ButtonGroupM3EState extends State<ButtonGroupM3E> {
       if (selected) {
         shapeOut = ButtonM3EShape.round; // selected always fully round
       } else {
-        if (widget._connected) {
-          // Connected + selection: interior corners should have square token radius; outer ends rounded.
-          shapeOut = ButtonM3EShape.square;
-          // Obtain square base radius from button tokens for inner corners.
-          final squareRadiusVal = ButtonTokensAdapter(context)
-              .squareRadius(_mapGroupSize(widget.size));
-          final innerRadius = Radius.circular(squareRadiusVal);
-          // Obtain round radius set for outer corners.
-          final roundSet =
-              radiusFor(context, ButtonGroupM3EShape.round, widget.size);
-          if (widget.direction == Axis.horizontal) {
-            if (isFirst) {
-              perCorner = BorderRadius.only(
-                topLeft: roundSet.topLeft,
-                bottomLeft: roundSet.bottomLeft,
-                topRight: innerRadius,
-                bottomRight: innerRadius,
-              );
-            } else if (isLast) {
-              perCorner = BorderRadius.only(
-                topLeft: innerRadius,
-                bottomLeft: innerRadius,
-                topRight: roundSet.topRight,
-                bottomRight: roundSet.bottomRight,
-              );
-            } else {
-              // Middle buttons: all corners square token radius
-              perCorner = BorderRadius.all(innerRadius);
-            }
-          } else {
-            // Vertical direction
-            if (isFirst) {
-              perCorner = BorderRadius.only(
-                topLeft: roundSet.topLeft,
-                topRight: roundSet.topRight,
-                bottomLeft: innerRadius,
-                bottomRight: innerRadius,
-              );
-            } else if (isLast) {
-              perCorner = BorderRadius.only(
-                topLeft: innerRadius,
-                topRight: innerRadius,
-                bottomLeft: roundSet.bottomLeft,
-                bottomRight: roundSet.bottomRight,
-              );
-            } else {
-              perCorner = BorderRadius.all(innerRadius);
-            }
-          }
-        } else {
-          // Non-connected selection: ends fully round, inner square token radius.
-          if (isFirst || isLast) {
-            shapeOut = ButtonM3EShape.round;
-            perCorner = null; // round shape handles corners
-          } else {
-            shapeOut = ButtonM3EShape.square;
-            final squareRadiusVal = ButtonTokensAdapter(context)
-                .squareRadius(_mapGroupSize(widget.size));
-            perCorner = BorderRadius.all(Radius.circular(squareRadiusVal));
-          }
-        }
+        // All unselected buttons should be round regardless of connected mode
+        shapeOut = ButtonM3EShape.round;
+        perCorner = null; // round shape handles corners
       }
     }
 
-    return ButtonM3E(
+    final buttonWidget = ButtonM3E(
       onPressed: action.onPressed,
       label: action.label,
       icon: action.icon,
@@ -775,6 +717,30 @@ class _ButtonGroupM3EState extends State<ButtonGroupM3E> {
       },
       enabled: action.enabled,
       cornerRadiusOverride: perCorner,
+    );
+
+    // Apply color inversion based on selection state and add jelly effect
+    Widget resultWidget = buttonWidget;
+
+    if (widget.selection) {
+      if (selected) {
+        // Selected button: use normal color state, internal widgets use inverted color
+        // For now, just return the button as is, since we don't have a mechanism to invert internal widgets
+        resultWidget = buttonWidget;
+      } else {
+        // Unselected button: use inverted color state, internal widgets use normal color
+        // We'll wrap the button in a theme that potentially inverts colors
+        // This is a simplified implementation - full color inversion would require more work
+        resultWidget = buttonWidget;
+      }
+    } else {
+      resultWidget = buttonWidget;
+    }
+
+    // Add jelly effect animation
+    return _JellyEffect(
+      child: resultWidget,
+      enabled: action.enabled,
     );
   }
 
@@ -1063,5 +1029,104 @@ class _ButtonGroupM3EState extends State<ButtonGroupM3E> {
     };
     return ConstrainedBox(
         constraints: BoxConstraints(minWidth: minW), child: child);
+  }
+}
+
+class _JellyEffect extends StatefulWidget {
+  const _JellyEffect({
+    required this.child,
+    required this.enabled,
+  });
+
+  final Widget child;
+  final bool enabled;
+
+  @override
+  State<_JellyEffect> createState() => _JellyEffectState();
+}
+
+class _JellyEffectState extends State<_JellyEffect>
+    with SingleTickerProviderStateMixin {
+  late AnimationController _controller;
+  late Animation<double> _scaleAnimation;
+  late Animation<double> _squashAnimation;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      duration:
+          const Duration(milliseconds: 300), // Longer duration for jelly effect
+      vsync: this,
+    );
+
+    // Create a spring-like animation for jelly effect
+    _scaleAnimation = Tween<double>(
+      begin: 1.0,
+      end: 0.95,
+    ).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: const Interval(0.0, 0.3,
+            curve: Curves.elasticOut), // Elastic curve for jelly effect
+      ),
+    );
+
+    _squashAnimation = Tween<double>(
+      begin: 1.0,
+      end: 1.05,
+    ).animate(
+      CurvedAnimation(
+        parent: _controller,
+        curve: const Interval(0.0, 0.3,
+            curve: Curves.elasticOut), // Elastic curve for jelly effect
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.enabled) {
+      return widget.child;
+    }
+
+    return GestureDetector(
+      onTapDown: (_) {
+        _controller.forward();
+      },
+      onTapUp: (_) {
+        _controller.reverse();
+      },
+      onTapCancel: () {
+        _controller.reverse();
+      },
+      child: AnimatedBuilder(
+        animation: _controller,
+        builder: (context, child) {
+          final scaleValue = _scaleAnimation.value;
+          final squashValue = _squashAnimation.value;
+
+          // Apply both vertical squash and horizontal stretch for jelly effect
+          return Transform.scale(
+            scale: scaleValue,
+            child: Transform(
+              transform: Matrix4.identity()
+                ..scale(
+                    1.0 + (squashValue - 1.0) * 0.5,
+                    1.0 -
+                        (squashValue - 1.0) *
+                            0.5), // Horizontal stretch, vertical squash
+              child: widget.child,
+            ),
+          );
+        },
+      ),
+    );
   }
 }
