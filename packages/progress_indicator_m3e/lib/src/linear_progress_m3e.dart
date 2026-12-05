@@ -160,11 +160,16 @@ class _LinearPainter extends CustomPainter {
 
     // Track occupies the remaining segment to the right of the active,
     // leaving a fixed inter-stroke gap. For indeterminate, fill full width.
+    // As in Compose, the gap is measured between the rounded ends and grows in
+    // from zero, and the track is dropped once there is no room left for it.
     final double activeEndX = value == null ? right : (left + width * p);
-    final double trackStartX =
-        value == null ? left : math.min(right, activeEndX + spec.gap);
+    final double trackStartX = value == null
+        ? left
+        : activeEndX +
+            math.min(activeEndX - left, spec.gap + spec.trackHeight);
+    final bool hasActive = value == null || p > 0;
 
-    if (!waveOnly) {
+    if (!waveOnly && trackStartX <= right) {
       canvas.drawLine(Offset(trackStartX, trackCy), Offset(right, trackCy),
           base..color = track);
     }
@@ -190,11 +195,13 @@ class _LinearPainter extends CustomPainter {
       y = activeCy + spec.waveAmplitude * math.sin(phase + (end - start) * k);
       path.lineTo(end, y);
 
-      canvas.drawPath(
-          path,
-          base
-            ..color = active
-            ..strokeWidth = spec.trackHeight);
+      if (hasActive) {
+        canvas.drawPath(
+            path,
+            base
+              ..color = active
+              ..strokeWidth = spec.trackHeight);
+      }
 
       // end dot: accent at far right end of the track (shared baseline)
       if (!waveOnly) {
@@ -206,12 +213,14 @@ class _LinearPainter extends CustomPainter {
       // flat active pill + end dot
       final start = left;
       final end = value == null ? right : (left + width * p);
-      canvas.drawLine(
-          Offset(start, activeCy),
-          Offset(end, activeCy),
-          base
-            ..color = active
-            ..strokeWidth = spec.trackHeight);
+      if (hasActive) {
+        canvas.drawLine(
+            Offset(start, activeCy),
+            Offset(end, activeCy),
+            base
+              ..color = active
+              ..strokeWidth = spec.trackHeight);
+      }
       final dotCenterX = math.max(left, right);
       canvas.drawCircle(Offset(dotCenterX, trackCy), spec.dotDiameter / 2,
           Paint()..color = active);

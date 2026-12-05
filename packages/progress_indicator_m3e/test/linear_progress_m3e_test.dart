@@ -3,47 +3,94 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:progress_indicator_m3e/progress_indicator_m3e.dart';
 
 void main() {
+  Future<_RecordingCanvas> paintAt(
+    WidgetTester tester, {
+    required double value,
+    required ProgressM3EShape shape,
+    required LinearProgressM3ESize size,
+  }) async {
+    await tester.pumpWidget(MaterialApp(
+      home: Center(
+        child: SizedBox(
+          width: 200,
+          child: LinearProgressIndicatorM3E(
+            value: value,
+            shape: shape,
+            size: size,
+          ),
+        ),
+      ),
+    ));
+    final paint = find.descendant(
+      of: find.byType(LinearProgressIndicatorM3E),
+      matching: find.byType(CustomPaint),
+    );
+    final CustomPaint customPaint = tester.widget(paint.first);
+    final recorder = _RecordingCanvas();
+    customPaint.painter!.paint(recorder, tester.getSize(paint.first));
+    return recorder;
+  }
+
   for (final shape in ProgressM3EShape.values) {
     for (final size in LinearProgressM3ESize.values) {
       testWidgets('end dot sits on the track end ($shape, $size)',
           (tester) async {
-        await tester.pumpWidget(MaterialApp(
-          home: Center(
-            child: SizedBox(
-              width: 200,
-              child: LinearProgressIndicatorM3E(
-                value: 0.5,
-                shape: shape,
-                size: size,
-              ),
-            ),
-          ),
-        ));
-
-        final paint = find.descendant(
-          of: find.byType(LinearProgressIndicatorM3E),
-          matching: find.byType(CustomPaint),
-        );
-        final CustomPaint customPaint = tester.widget(paint.first);
-        final Size canvasSize = tester.getSize(paint.first);
-        final recorder = _RecordingCanvas();
-        customPaint.painter!.paint(recorder, canvasSize);
-
-        expect(recorder.lineEnds, isNotEmpty);
-        expect(recorder.circleCenters, hasLength(1));
-        expect(recorder.circleCenters.single, recorder.lineEnds.first,
+        final canvas =
+            await paintAt(tester, value: 0.5, shape: shape, size: size);
+        expect(canvas.circleCenters, hasLength(1));
+        expect(canvas.circleCenters.single, canvas.lines.first.end,
             reason: 'the track must not extend past the end dot');
+      });
+
+      testWidgets('no active stroke at 0% ($shape, $size)', (tester) async {
+        final canvas =
+            await paintAt(tester, value: 0, shape: shape, size: size);
+        expect(canvas.lines, hasLength(1), reason: 'only the track');
+        expect(canvas.paths, 0);
+      });
+
+      testWidgets('no track once the gap reaches the end ($shape, $size)',
+          (tester) async {
+        final canvas =
+            await paintAt(tester, value: 0.97, shape: shape, size: size);
+        expect(canvas.lines.length + canvas.paths, 1,
+            reason: 'only the active stroke');
       });
     }
   }
+
+  for (final size in LinearProgressM3ESize.values) {
+    testWidgets('gap is measured between the rounded ends ($size)',
+        (tester) async {
+      final canvas = await paintAt(tester,
+          value: 0.5, shape: ProgressM3EShape.flat, size: size);
+      final track = canvas.lines[0];
+      final active = canvas.lines[1];
+      final double visibleGap = (track.start.dx - track.width / 2) -
+          (active.end.dx + active.width / 2);
+      expect(visibleGap, 4);
+    });
+  }
+}
+
+class _Line {
+  _Line(this.start, this.end, this.width);
+  final Offset start;
+  final Offset end;
+  final double width;
 }
 
 class _RecordingCanvas implements Canvas {
-  final List<Offset> lineEnds = [];
+  final List<_Line> lines = [];
   final List<Offset> circleCenters = [];
+  int paths = 0;
 
   @override
-  void drawLine(Offset p1, Offset p2, Paint paint) => lineEnds.add(p2);
+  void drawLine(Offset p1, Offset p2, Paint paint) =>
+      lines.add(_Line(p1, p2, paint.strokeWidth));
+
+  @override
+  void drawPath(Path path, Paint paint) => paths++;
 
   @override
   void drawCircle(Offset c, double radius, Paint paint) =>
