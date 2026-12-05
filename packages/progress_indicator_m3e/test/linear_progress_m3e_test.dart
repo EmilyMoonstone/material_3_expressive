@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:progress_indicator_m3e/progress_indicator_m3e.dart';
@@ -75,16 +77,34 @@ void main() {
       });
     }
 
-    testWidgets('gap is measured between the rounded ends ($size)',
-        (tester) async {
-      final canvas = await paintAt(tester,
-          value: 0.5, shape: ProgressM3EShape.flat, size: size);
-      final track = canvas.lines[0];
-      final active = canvas.lines[1];
-      final double visibleGap = (track.start.dx - track.width / 2) -
-          (active.end.dx + active.width / 2);
-      expect(visibleGap, 4);
-    });
+    for (final value in [0.01, 0.5]) {
+      testWidgets('gap is measured between the rounded ends at $value ($size)',
+          (tester) async {
+        final canvas = await paintAt(tester,
+            value: value, shape: ProgressM3EShape.flat, size: size);
+        final track = canvas.lines[0];
+        final active = canvas.lines[1];
+        final double visibleGap = (track.start.dx - track.width / 2) -
+            (active.end.dx + active.width / 2);
+        // The gap grows in with the active stroke, up to the full gap.
+        final double activeLength = active.end.dx - active.start.dx;
+        expect(visibleGap, closeTo(math.min(activeLength, 4), 1e-9));
+      });
+    }
+
+    for (final value in [0.97, 0.99, 1.0]) {
+      testWidgets('end dot gives way to the active end at $value ($size)',
+          (tester) async {
+        final canvas = await paintAt(tester,
+            value: value, shape: ProgressM3EShape.flat, size: size);
+        final active = canvas.lines.last;
+        final activeRight = active.end.dx + active.width / 2;
+        for (final dot in canvas.circles) {
+          expect(dot.center.dx - dot.radius,
+              greaterThanOrEqualTo(activeRight - 1e-9));
+        }
+      });
+    }
   }
 }
 
@@ -97,7 +117,9 @@ class _Line {
 
 class _RecordingCanvas implements Canvas {
   final List<_Line> lines = [];
-  final List<Offset> circleCenters = [];
+  final List<({Offset center, double radius})> circles = [];
+
+  List<Offset> get circleCenters => [for (final c in circles) c.center];
   final List<Rect> paths = [];
 
   @override
@@ -109,7 +131,7 @@ class _RecordingCanvas implements Canvas {
 
   @override
   void drawCircle(Offset c, double radius, Paint paint) =>
-      circleCenters.add(c);
+      circles.add((center: c, radius: radius));
 
   @override
   dynamic noSuchMethod(Invocation invocation) {}

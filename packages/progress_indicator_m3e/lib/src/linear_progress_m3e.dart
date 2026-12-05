@@ -166,16 +166,19 @@ class _LinearPainter extends CustomPainter {
 
     // Track occupies the remaining segment to the right of the active,
     // leaving a fixed inter-stroke gap. For indeterminate, fill full width.
-    // As in Compose, the gap is measured between the rounded ends and grows in
-    // from zero, and the track is dropped once there is no room left for it.
+    // As in Compose's LinearWavyProgressIndicator, the gap is measured between
+    // the rounded ends and grows in from zero, and the track is dropped once
+    // there is no room left for it.
+    final double capWidth = spec.trackHeight / 2;
     final double activeEndX = value == null ? right : (left + width * p);
-    final double trackStartX = value == null
+    final bool hasActive = value == null || p > 0;
+    final double trackStartX = value == null || !hasActive
         ? left
         : activeEndX +
-            math.min(activeEndX - left, spec.gap + spec.trackHeight);
-    final bool hasActive = value == null || p > 0;
+            2 * capWidth +
+            math.min(activeEndX - left, spec.gap);
 
-    if (!waveOnly && trackStartX <= right) {
+    if (!waveOnly && trackStartX < right) {
       canvas.drawLine(Offset(trackStartX, trackCy), Offset(right, trackCy),
           base..color = track);
     }
@@ -209,12 +212,7 @@ class _LinearPainter extends CustomPainter {
               ..strokeWidth = spec.trackHeight);
       }
 
-      // end dot: accent at far right end of the track (shared baseline)
-      if (!waveOnly) {
-        final dotCenterX = math.max(left, right);
-        canvas.drawCircle(Offset(dotCenterX, trackCy), spec.dotDiameter / 2,
-            Paint()..color = active);
-      }
+      if (!waveOnly) _paintStopDot(canvas, right, activeEndX + capWidth, cy);
     } else {
       // flat active pill + end dot
       final start = left;
@@ -227,10 +225,24 @@ class _LinearPainter extends CustomPainter {
               ..color = active
               ..strokeWidth = spec.trackHeight);
       }
-      final dotCenterX = math.max(left, right);
-      canvas.drawCircle(Offset(dotCenterX, trackCy), spec.dotDiameter / 2,
-          Paint()..color = active);
+      _paintStopDot(canvas, right, activeEndX + capWidth, cy);
     }
+  }
+
+  /// Draws the end dot concentric with the track's rounded end at [trackEndX].
+  /// As in Compose, the dot shrinks as the active stroke's rounded end
+  /// ([activeRightX]) reaches it, instead of overlapping it.
+  void _paintStopDot(
+      Canvas canvas, double trackEndX, double activeRightX, double cy) {
+    var diameter = spec.dotDiameter;
+    var dotLeft = trackEndX - diameter / 2;
+    if (dotLeft <= activeRightX) {
+      diameter -= activeRightX - dotLeft;
+      dotLeft = activeRightX;
+    }
+    if (diameter <= 0) return;
+    canvas.drawCircle(Offset(dotLeft + diameter / 2, cy), diameter / 2,
+        Paint()..color = active);
   }
 
   @override
