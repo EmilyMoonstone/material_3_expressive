@@ -113,18 +113,22 @@ class _CircularProgressIndicatorM3EState
   }
 }
 
-/// Draws the track over the rest of the ring. As in Compose, the gap is
-/// measured between the rounded ends, grows in from zero with the active sweep,
-/// and the track is dropped once there is no room left for it.
+/// Draws the track over the rest of the ring. As in Compose's
+/// CircularWavyProgressIndicator, the gap is measured between the rounded ends,
+/// it and the caps' room grow in from zero with the active arc, and the track
+/// is dropped once there is no room left for it.
 void _paintTrack(Canvas canvas, Rect rect, double start, double sweep,
     double stroke, Color color) {
   final radius = rect.width / 2;
-  final gap = math.min(sweep, (progressTrackGap + stroke) / radius);
-  final trackSweep = 2 * math.pi - sweep - 2 * gap;
+  final activeLength = sweep * radius;
+  final spacing = (2 * math.min(activeLength, stroke / 2) +
+          math.min(activeLength, progressTrackGap)) /
+      radius;
+  final trackSweep = 2 * math.pi - sweep - 2 * spacing;
   if (trackSweep <= 0) return;
   canvas.drawArc(
       rect,
-      start + sweep + gap,
+      start + sweep + spacing,
       trackSweep,
       false,
       Paint()
