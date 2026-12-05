@@ -92,16 +92,16 @@ void main() {
       });
     }
 
-    for (final value in [0.97, 0.99, 1.0]) {
-      testWidgets('end dot gives way to the active end at $value ($size)',
+    for (final value in [0.9, 0.95, 0.97, 0.99, 1.0]) {
+      testWidgets('end dot keeps the gap to the active end at $value ($size)',
           (tester) async {
         final canvas = await paintAt(tester,
             value: value, shape: ProgressM3EShape.flat, size: size);
         final active = canvas.lines.last;
         final activeRight = active.end.dx + active.width / 2;
         for (final dot in canvas.circles) {
-          expect(dot.center.dx - dot.radius,
-              greaterThanOrEqualTo(activeRight - 1e-9));
+          expect(dot.center.dx - dot.radius - activeRight,
+              greaterThanOrEqualTo(4 - 1e-9));
         }
       });
     }

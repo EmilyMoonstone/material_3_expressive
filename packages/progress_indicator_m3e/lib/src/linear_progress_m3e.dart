@@ -230,19 +230,15 @@ class _LinearPainter extends CustomPainter {
   }
 
   /// Draws the end dot concentric with the track's rounded end at [trackEndX].
-  /// As in Compose, the dot shrinks as the active stroke's rounded end
-  /// ([activeRightX]) reaches it, instead of overlapping it.
+  /// Once the active stroke's rounded end ([activeRightX]) comes within the gap
+  /// of it, the dot shrinks in place so the gap between them is kept, and it
+  /// disappears before they touch.
   void _paintStopDot(
       Canvas canvas, double trackEndX, double activeRightX, double cy) {
-    var diameter = spec.dotDiameter;
-    var dotLeft = trackEndX - diameter / 2;
-    if (dotLeft <= activeRightX) {
-      diameter -= activeRightX - dotLeft;
-      dotLeft = activeRightX;
-    }
-    if (diameter <= 0) return;
-    canvas.drawCircle(Offset(dotLeft + diameter / 2, cy), diameter / 2,
-        Paint()..color = active);
+    final radius = math.min(
+        spec.dotDiameter / 2, trackEndX - activeRightX - spec.gap);
+    if (radius <= 0) return;
+    canvas.drawCircle(Offset(trackEndX, cy), radius, Paint()..color = active);
   }
 
   @override
