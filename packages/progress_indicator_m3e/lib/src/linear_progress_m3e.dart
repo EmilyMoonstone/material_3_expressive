@@ -17,7 +17,7 @@ class LinearProgressIndicatorM3E extends StatefulWidget {
     this.activeColor,
     this.trackColor,
     this.phase = 0.0, // radians for wavy animation (external override)
-    this.inset = 4.0, // horizontal left inset
+    this.inset = 0.0, // horizontal inset on both sides, outside the rounded ends
   });
 
   final double? value;
@@ -141,8 +141,9 @@ class _LinearPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final left = inset;
-    final right = size.width - spec.trailingMargin;
+    // As in Compose, the rounded ends sit inside the bounds on both sides.
+    final left = inset + spec.trackHeight / 2;
+    final right = size.width - inset - spec.trackHeight / 2;
     final width = math.max(0.0, right - left);
 
     // both strokes share the same baseline (centerline)

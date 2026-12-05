@@ -34,7 +34,7 @@ Widget buildLinearProgressIndicatorM3EIndeterminateUseCase(
   );
   final double inset = context.knobs.double.slider(
     label: 'inset',
-    initialValue: 4.0,
+    initialValue: 0.0,
     min: 0.0,
     max: 24.0,
     divisions: 24,
@@ -83,7 +83,7 @@ Widget buildLinearProgressIndicatorM3EDeterminateUseCase(
   );
   final double inset = context.knobs.double.slider(
     label: 'inset',
-    initialValue: 4.0,
+    initialValue: 0.0,
     min: 0.0,
     max: 24.0,
     divisions: 24,

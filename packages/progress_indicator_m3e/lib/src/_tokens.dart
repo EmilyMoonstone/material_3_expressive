@@ -19,7 +19,6 @@ class LinearSpec {
     required this.trackHeight,
     required this.gap,
     required this.dotDiameter,
-    required this.trailingMargin,
     required this.isWavy,
     this.waveAmplitude = 0,
     this.wavePeriod = 40,
@@ -28,7 +27,6 @@ class LinearSpec {
   final double trackHeight;
   final double gap; // vertical space between active lane and track lane
   final double dotDiameter;
-  final double trailingMargin; // empty space at the far right
   final bool isWavy;
   final double waveAmplitude;
   final double wavePeriod;
@@ -43,21 +41,18 @@ LinearSpec specForLinear({
           trackHeight: 4,
           gap: 4,
           dotDiameter: 4,
-          trailingMargin: 4,
           isWavy: false,
         ),
       (ProgressM3EShape.flat, LinearProgressM3ESize.m) => const LinearSpec(
           trackHeight: 8,
           gap: 4,
           dotDiameter: 4,
-          trailingMargin: 8,
           isWavy: false,
         ),
       (ProgressM3EShape.wavy, LinearProgressM3ESize.s) => const LinearSpec(
           trackHeight: 4,
           gap: 4,
           dotDiameter: 4,
-          trailingMargin: 10,
           isWavy: true,
           waveAmplitude: 3,
           wavePeriod: 40,
@@ -66,7 +61,6 @@ LinearSpec specForLinear({
           trackHeight: 8,
           gap: 4,
           dotDiameter: 4,
-          trailingMargin: 14,
           isWavy: true,
           waveAmplitude: 3,
           wavePeriod: 40,

@@ -44,6 +44,15 @@ void main() {
             reason: 'the track must not extend past the end dot');
       });
 
+      testWidgets('rounded ends touch both edges ($shape, $size)',
+          (tester) async {
+        final canvas =
+            await paintAt(tester, value: 0, shape: shape, size: size);
+        final track = canvas.lines.single;
+        expect(track.start.dx - track.width / 2, 0);
+        expect(track.end.dx + track.width / 2, 200);
+      });
+
       testWidgets('no active stroke at 0% ($shape, $size)', (tester) async {
         final canvas =
             await paintAt(tester, value: 0, shape: shape, size: size);
