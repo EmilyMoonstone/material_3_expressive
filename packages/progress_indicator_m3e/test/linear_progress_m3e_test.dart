@@ -46,20 +46,35 @@ void main() {
         final canvas =
             await paintAt(tester, value: 0, shape: shape, size: size);
         expect(canvas.lines, hasLength(1), reason: 'only the track');
-        expect(canvas.paths, 0);
+        expect(canvas.paths, isEmpty);
       });
 
       testWidgets('no track once the gap reaches the end ($shape, $size)',
           (tester) async {
         final canvas =
             await paintAt(tester, value: 0.97, shape: shape, size: size);
-        expect(canvas.lines.length + canvas.paths, 1,
+        expect(canvas.lines.length + canvas.paths.length, 1,
             reason: 'only the active stroke');
       });
     }
   }
 
   for (final size in LinearProgressM3ESize.values) {
+    for (final value in [0.05, 0.97]) {
+      testWidgets('wave is flat at $value ($size)', (tester) async {
+        final wavy = await paintAt(tester,
+            value: 0.5, shape: ProgressM3EShape.wavy, size: size);
+        expect(wavy.paths.single.height, greaterThan(5));
+        await paintAt(tester,
+            value: value, shape: ProgressM3EShape.wavy, size: size);
+        await tester.pumpAndSettle();
+        final flat = await paintAt(tester,
+            value: value, shape: ProgressM3EShape.wavy, size: size);
+        expect(flat.paths.single.height, 0,
+            reason: 'the stroke ends on the centerline');
+      });
+    }
+
     testWidgets('gap is measured between the rounded ends ($size)',
         (tester) async {
       final canvas = await paintAt(tester,
@@ -83,14 +98,14 @@ class _Line {
 class _RecordingCanvas implements Canvas {
   final List<_Line> lines = [];
   final List<Offset> circleCenters = [];
-  int paths = 0;
+  final List<Rect> paths = [];
 
   @override
   void drawLine(Offset p1, Offset p2, Paint paint) =>
       lines.add(_Line(p1, p2, paint.strokeWidth));
 
   @override
-  void drawPath(Path path, Paint paint) => paths++;
+  void drawPath(Path path, Paint paint) => paths.add(path.getBounds());
 
   @override
   void drawCircle(Offset c, double radius, Paint paint) =>

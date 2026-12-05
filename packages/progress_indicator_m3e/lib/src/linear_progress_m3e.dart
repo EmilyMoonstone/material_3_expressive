@@ -101,14 +101,18 @@ class _LinearProgressIndicatorM3EState extends State<LinearProgressIndicatorM3E>
       child: SizedBox(
         height: totalHeight,
         width: double.infinity,
-        child: CustomPaint(
-          painter: _LinearPainter(
-            value: widget.value,
-            spec: spec,
-            active: widget.activeColor ?? active,
-            track: widget.trackColor ?? track,
-            phase: phaseValue,
-            inset: widget.inset,
+        child: WaveAmplitude(
+          target: waveAmplitudeFraction(widget.value),
+          builder: (context, amplitude) => CustomPaint(
+            painter: _LinearPainter(
+              value: widget.value,
+              spec: spec,
+              active: widget.activeColor ?? active,
+              track: widget.trackColor ?? track,
+              phase: phaseValue,
+              inset: widget.inset,
+              amplitude: amplitude,
+            ),
           ),
         ),
       ),
@@ -124,6 +128,7 @@ class _LinearPainter extends CustomPainter {
     required this.track,
     required this.phase,
     required this.inset,
+    required this.amplitude,
   });
 
   final double? value;
@@ -132,6 +137,7 @@ class _LinearPainter extends CustomPainter {
   final Color track;
   final double phase;
   final double inset;
+  final double amplitude; // fraction of spec.waveAmplitude
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -182,17 +188,17 @@ class _LinearPainter extends CustomPainter {
       final path = Path();
       const step = 1.5;
       final k = 2 * math.pi / spec.wavePeriod;
+      final amp = spec.waveAmplitude * amplitude;
 
       double x = start;
-      double y =
-          activeCy + spec.waveAmplitude * math.sin(phase + (x - start) * k);
+      double y = activeCy + amp * math.sin(phase + (x - start) * k);
       path.moveTo(x, y);
       for (x = start + step; x <= end; x += step) {
-        y = activeCy + spec.waveAmplitude * math.sin(phase + (x - start) * k);
+        y = activeCy + amp * math.sin(phase + (x - start) * k);
         path.lineTo(x, y);
       }
       // precise end point
-      y = activeCy + spec.waveAmplitude * math.sin(phase + (end - start) * k);
+      y = activeCy + amp * math.sin(phase + (end - start) * k);
       path.lineTo(end, y);
 
       if (hasActive) {
@@ -234,5 +240,6 @@ class _LinearPainter extends CustomPainter {
       active != old.active ||
       track != old.track ||
       phase != old.phase ||
-      inset != old.inset;
+      inset != old.inset ||
+      amplitude != old.amplitude;
 }

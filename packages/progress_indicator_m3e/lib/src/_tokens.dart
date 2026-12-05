@@ -72,3 +72,32 @@ LinearSpec specForLinear({
           wavePeriod: 40,
         ),
     };
+
+
+/// Duration of the wave amplitude change (Compose MotionTokens.DurationLong2).
+const Duration waveAmplitudeDuration = Duration(milliseconds: 500);
+
+/// Wave amplitude fraction for a progress value, after Compose's
+/// `WavyProgressIndicatorDefaults.indicatorAmplitude`: flat up to 10% and from
+/// 95%, so the stroke ends on the centerline near the start and the end dot.
+/// Indeterminate and complete keep the full wave.
+double waveAmplitudeFraction(double? value) {
+  if (value == null || value >= 1) return 1;
+  return value <= 0.1 || value >= 0.95 ? 0 : 1;
+}
+
+/// Animates the wave amplitude fraction towards [target] with Compose's curves.
+class WaveAmplitude extends StatelessWidget {
+  const WaveAmplitude({super.key, required this.target, required this.builder});
+
+  final double target;
+  final Widget Function(BuildContext context, double amplitude) builder;
+
+  @override
+  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
+        tween: Tween(end: target),
+        duration: waveAmplitudeDuration,
+        curve: target > 0 ? Easing.standard : Easing.emphasizedAccelerate,
+        builder: (context, amplitude, _) => builder(context, amplitude),
+      );
+}
