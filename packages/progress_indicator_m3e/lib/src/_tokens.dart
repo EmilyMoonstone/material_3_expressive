@@ -19,7 +19,6 @@ class LinearSpec {
     required this.trackHeight,
     required this.gap,
     required this.dotDiameter,
-    required this.dotOffset,
     required this.trailingMargin,
     required this.isWavy,
     this.waveAmplitude = 0,
@@ -29,7 +28,6 @@ class LinearSpec {
   final double trackHeight;
   final double gap; // vertical space between active lane and track lane
   final double dotDiameter;
-  final double dotOffset; // center offset from end of active segment
   final double trailingMargin; // empty space at the far right
   final bool isWavy;
   final double waveAmplitude;
@@ -45,7 +43,6 @@ LinearSpec specForLinear({
           trackHeight: 4,
           gap: 4,
           dotDiameter: 4,
-          dotOffset: 4,
           trailingMargin: 4,
           isWavy: false,
         ),
@@ -53,7 +50,6 @@ LinearSpec specForLinear({
           trackHeight: 8,
           gap: 4,
           dotDiameter: 4,
-          dotOffset: 2,
           trailingMargin: 8,
           isWavy: false,
         ),
@@ -61,7 +57,6 @@ LinearSpec specForLinear({
           trackHeight: 4,
           gap: 4,
           dotDiameter: 4,
-          dotOffset: 2,
           trailingMargin: 10,
           isWavy: true,
           waveAmplitude: 3,
@@ -71,7 +66,6 @@ LinearSpec specForLinear({
           trackHeight: 8,
           gap: 4,
           dotDiameter: 4,
-          dotOffset: 2,
           trailingMargin: 14,
           isWavy: true,
           waveAmplitude: 3,

@@ -198,7 +198,7 @@ class _LinearPainter extends CustomPainter {
 
       // end dot: accent at far right end of the track (shared baseline)
       if (!waveOnly) {
-        final dotCenterX = math.max(left, right - spec.dotOffset);
+        final dotCenterX = math.max(left, right);
         canvas.drawCircle(Offset(dotCenterX, trackCy), spec.dotDiameter / 2,
             Paint()..color = active);
       }
@@ -212,7 +212,7 @@ class _LinearPainter extends CustomPainter {
           base
             ..color = active
             ..strokeWidth = spec.trackHeight);
-      final dotCenterX = math.max(left, right - spec.dotOffset);
+      final dotCenterX = math.max(left, right);
       canvas.drawCircle(Offset(dotCenterX, trackCy), spec.dotDiameter / 2,
           Paint()..color = active);
     }
