@@ -17,7 +17,7 @@ class LinearProgressIndicatorM3E extends StatefulWidget {
     this.activeColor,
     this.trackColor,
     this.phase = 0.0, // radians for wavy animation (external override)
-    this.inset = 4.0, // horizontal left inset
+    this.inset = 0.0, // horizontal inset on both sides, outside the rounded ends
   });
 
   final double? value;
@@ -101,14 +101,18 @@ class _LinearProgressIndicatorM3EState extends State<LinearProgressIndicatorM3E>
       child: SizedBox(
         height: totalHeight,
         width: double.infinity,
-        child: CustomPaint(
-          painter: _LinearPainter(
-            value: widget.value,
-            spec: spec,
-            active: widget.activeColor ?? active,
-            track: widget.trackColor ?? track,
-            phase: phaseValue,
-            inset: widget.inset,
+        child: WaveAmplitude(
+          target: waveAmplitudeFraction(widget.value),
+          builder: (context, amplitude) => CustomPaint(
+            painter: _LinearPainter(
+              value: widget.value,
+              spec: spec,
+              active: widget.activeColor ?? active,
+              track: widget.trackColor ?? track,
+              phase: phaseValue,
+              inset: widget.inset,
+              amplitude: amplitude,
+            ),
           ),
         ),
       ),
@@ -124,6 +128,7 @@ class _LinearPainter extends CustomPainter {
     required this.track,
     required this.phase,
     required this.inset,
+    required this.amplitude,
   });
 
   final double? value;
@@ -132,11 +137,13 @@ class _LinearPainter extends CustomPainter {
   final Color track;
   final double phase;
   final double inset;
+  final double amplitude; // fraction of spec.waveAmplitude
 
   @override
   void paint(Canvas canvas, Size size) {
-    final left = inset;
-    final right = size.width - spec.trailingMargin;
+    // As in Compose, the rounded ends sit inside the bounds on both sides.
+    final left = inset + spec.trackHeight / 2;
+    final right = size.width - inset - spec.trackHeight / 2;
     final width = math.max(0.0, right - left);
 
     // both strokes share the same baseline (centerline)
@@ -160,11 +167,19 @@ class _LinearPainter extends CustomPainter {
 
     // Track occupies the remaining segment to the right of the active,
     // leaving a fixed inter-stroke gap. For indeterminate, fill full width.
+    // As in Compose's LinearWavyProgressIndicator, the gap is measured between
+    // the rounded ends and grows in from zero, and the track is dropped once
+    // there is no room left for it.
+    final double capWidth = spec.trackHeight / 2;
     final double activeEndX = value == null ? right : (left + width * p);
-    final double trackStartX =
-        value == null ? left : math.min(right, activeEndX + spec.gap);
+    final bool hasActive = value == null || p > 0;
+    final double trackStartX = value == null || !hasActive
+        ? left
+        : activeEndX +
+            2 * capWidth +
+            math.min(activeEndX - left, spec.gap);
 
-    if (!waveOnly) {
+    if (!waveOnly && trackStartX < right) {
       canvas.drawLine(Offset(trackStartX, trackCy), Offset(right, trackCy),
           base..color = track);
     }
@@ -177,45 +192,54 @@ class _LinearPainter extends CustomPainter {
       final path = Path();
       const step = 1.5;
       final k = 2 * math.pi / spec.wavePeriod;
+      final amp = spec.waveAmplitude * amplitude;
 
       double x = start;
-      double y =
-          activeCy + spec.waveAmplitude * math.sin(phase + (x - start) * k);
+      double y = activeCy + amp * math.sin(phase + (x - start) * k);
       path.moveTo(x, y);
       for (x = start + step; x <= end; x += step) {
-        y = activeCy + spec.waveAmplitude * math.sin(phase + (x - start) * k);
+        y = activeCy + amp * math.sin(phase + (x - start) * k);
         path.lineTo(x, y);
       }
       // precise end point
-      y = activeCy + spec.waveAmplitude * math.sin(phase + (end - start) * k);
+      y = activeCy + amp * math.sin(phase + (end - start) * k);
       path.lineTo(end, y);
 
-      canvas.drawPath(
-          path,
-          base
-            ..color = active
-            ..strokeWidth = spec.trackHeight);
-
-      // end dot: accent at far right end of the track (shared baseline)
-      if (!waveOnly) {
-        final dotCenterX = math.max(left, right - spec.dotOffset);
-        canvas.drawCircle(Offset(dotCenterX, trackCy), spec.dotDiameter / 2,
-            Paint()..color = active);
+      if (hasActive) {
+        canvas.drawPath(
+            path,
+            base
+              ..color = active
+              ..strokeWidth = spec.trackHeight);
       }
+
+      if (!waveOnly) _paintStopDot(canvas, right, activeEndX + capWidth, cy);
     } else {
       // flat active pill + end dot
       final start = left;
       final end = value == null ? right : (left + width * p);
-      canvas.drawLine(
-          Offset(start, activeCy),
-          Offset(end, activeCy),
-          base
-            ..color = active
-            ..strokeWidth = spec.trackHeight);
-      final dotCenterX = math.max(left, right - spec.dotOffset);
-      canvas.drawCircle(Offset(dotCenterX, trackCy), spec.dotDiameter / 2,
-          Paint()..color = active);
+      if (hasActive) {
+        canvas.drawLine(
+            Offset(start, activeCy),
+            Offset(end, activeCy),
+            base
+              ..color = active
+              ..strokeWidth = spec.trackHeight);
+      }
+      _paintStopDot(canvas, right, activeEndX + capWidth, cy);
     }
+  }
+
+  /// Draws the end dot concentric with the track's rounded end at [trackEndX].
+  /// Once the active stroke's rounded end ([activeRightX]) comes within the gap
+  /// of it, the dot shrinks in place so the gap between them is kept, and it
+  /// disappears before they touch.
+  void _paintStopDot(
+      Canvas canvas, double trackEndX, double activeRightX, double cy) {
+    final radius = math.min(
+        spec.dotDiameter / 2, trackEndX - activeRightX - spec.gap);
+    if (radius <= 0) return;
+    canvas.drawCircle(Offset(trackEndX, cy), radius, Paint()..color = active);
   }
 
   @override
@@ -225,5 +249,6 @@ class _LinearPainter extends CustomPainter {
       active != old.active ||
       track != old.track ||
       phase != old.phase ||
-      inset != old.inset;
+      inset != old.inset ||
+      amplitude != old.amplitude;
 }

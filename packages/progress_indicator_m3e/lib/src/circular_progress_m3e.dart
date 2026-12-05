@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '_tokens.dart';
 import 'enums.dart';
 
 class CircularProgressIndicatorM3E extends StatefulWidget {
@@ -32,11 +33,11 @@ class _CircularProgressIndicatorM3EState
     with SingleTickerProviderStateMixin {
   late final AnimationController _controller;
 
+  // Indeterminate spins in both shapes; the wavy ring also keeps moving at 100%.
   bool get _shouldAnimate {
     final v = widget.value;
-    return widget.shape == ProgressM3EShape.wavy &&
-        (v == null || (v >= 1.0)) &&
-        widget.rotation == 0.0;
+    return widget.rotation == 0.0 &&
+        (v == null || (widget.shape == ProgressM3EShape.wavy && v >= 1.0));
   }
 
   @override
@@ -87,23 +88,55 @@ class _CircularProgressIndicatorM3EState
       child: SizedBox(
         width: diameter,
         height: diameter,
-        child: CustomPaint(
-          painter: wantsWavy
-              ? _CircularWavyPainter(
-                  value: widget.value,
-                  active: active,
-                  track: track,
-                  rotation: rot)
-              : _CircularFlatPainter(
-                  value: widget.value,
-                  active: active,
-                  track: track,
-                  rotation: rot,
-                  size: widget.size),
-        ),
+        child: wantsWavy
+            ? WaveAmplitude(
+                target: waveAmplitudeFraction(widget.value),
+                builder: (context, amplitude) => CustomPaint(
+                  painter: _CircularWavyPainter(
+                      value: widget.value,
+                      active: active,
+                      track: track,
+                      rotation: rot,
+                      amplitude: amplitude),
+                ),
+              )
+            : CustomPaint(
+                painter: _CircularFlatPainter(
+                    value: widget.value,
+                    active: active,
+                    track: track,
+                    rotation: rot,
+                    size: widget.size),
+              ),
       ),
     );
   }
+}
+
+/// Draws the track over the rest of the ring. As in Compose's
+/// CircularWavyProgressIndicator, the gap is measured between the rounded ends,
+/// it and the caps' room grow in from zero with the active arc, and the track
+/// is dropped once there is no room left for it.
+void _paintTrack(Canvas canvas, Rect rect, double start, double sweep,
+    double stroke, Color color) {
+  final radius = rect.width / 2;
+  final activeLength = sweep * radius;
+  final spacing = (2 * math.min(activeLength, stroke / 2) +
+          math.min(activeLength, progressTrackGap)) /
+      radius;
+  final trackSweep = 2 * math.pi - sweep - 2 * spacing;
+  if (trackSweep <= 0) return;
+  canvas.drawArc(
+      rect,
+      start + sweep + spacing,
+      trackSweep,
+      false,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = stroke
+        ..strokeCap = StrokeCap.round
+        ..isAntiAlias = true
+        ..color = color);
 }
 
 class _CircularFlatPainter extends CustomPainter {
@@ -127,41 +160,25 @@ class _CircularFlatPainter extends CustomPainter {
     final radius = (math.min(s.width, s.height) - stroke) / 2;
     final rect = Rect.fromCircle(center: center, radius: radius);
 
-    // gap before active in dp -> angle
-    final gapDp = 8.0;
-    final gapAngle = gapDp / radius; // s = r * angle
-
-    // active sweep
     final sweep =
         value == null ? math.pi * 1.5 : (value!.clamp(0.0, 1.0) * math.pi * 2);
-
     final start = -math.pi / 2 + rotation;
-    final activeStart = start;
-    final activeEnd = start + sweep;
 
-    // TRACK: draw the rest of the ring, leaving a gap ahead of the active arc and no overlap.
-    final trackPaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke
-      ..strokeCap = StrokeCap.round
-      ..isAntiAlias = true
-      ..color = track;
+    _paintTrack(canvas, rect, start, sweep, stroke, track);
 
-    final total = math.pi * 2;
-    final a1 = (activeEnd + gapAngle);
-    final a2 = (activeStart - gapAngle);
-    double sweep1 = (a2 - a1);
-    while (sweep1 <= 0) sweep1 += total;
-    canvas.drawArc(rect, a1, sweep1, false, trackPaint);
-
-    // ACTIVE arc
-    final activePaint = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = stroke
-      ..strokeCap = StrokeCap.round
-      ..isAntiAlias = true
-      ..color = active;
-    canvas.drawArc(rect, activeStart, sweep, false, activePaint);
+    if (sweep > 0) {
+      canvas.drawArc(
+          rect,
+          start,
+          sweep,
+          false,
+          Paint()
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = stroke
+            ..strokeCap = StrokeCap.round
+            ..isAntiAlias = true
+            ..color = active);
+    }
   }
 
   @override
@@ -178,20 +195,25 @@ class _CircularWavyPainter extends CustomPainter {
       {required this.value,
       required this.active,
       required this.track,
-      required this.rotation});
+      required this.rotation,
+      required this.amplitude});
 
   final double? value;
   final Color active;
   final Color track;
   final double rotation;
+  final double amplitude; // fraction of the full wave amplitude
+
+  static const double _maxAmp = 2.0; // radial amplitude of squiggle
 
   @override
   void paint(Canvas canvas, Size s) {
     const stroke = 4.0;
     final center = s.center(Offset.zero);
-    final baseRadius = (math.min(s.width, s.height) - stroke) / 2;
+    // Keep the wave peaks and their stroke inside the widget.
+    final baseRadius = (math.min(s.width, s.height) - stroke) / 2 - _maxAmp;
 
-    final amp = 2.0; // radial amplitude of squiggle
+    final amp = _maxAmp * amplitude;
     final scallopLen = 18.0; // along-arc wavelength proxy (dp)
     // Taper length to fade the wave amplitude to zero near the end so the line ends "closed".
     final taperLen = scallopLen / 2;
@@ -205,22 +227,10 @@ class _CircularWavyPainter extends CustomPainter {
     // Track ring with gap around active (skip when wave-only: indeterminate or 100%)
     final bool waveOnly = value == null || (value != null && value! >= 1.0);
     if (!waveOnly) {
-      final trackPaint = Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = stroke
-        ..strokeCap = StrokeCap.round
-        ..isAntiAlias = true
-        ..color = track;
-
-      final gapAngle = 2.0 / baseRadius;
-      final rect = Rect.fromCircle(center: center, radius: baseRadius);
-      final total = math.pi * 2;
-      final a1 = end + gapAngle;
-      final a2 = start - gapAngle;
-      double sweep1 = (a2 - a1);
-      while (sweep1 <= 0) sweep1 += total;
-      canvas.drawArc(rect, a1, sweep1, false, trackPaint);
+      _paintTrack(canvas, Rect.fromCircle(center: center, radius: baseRadius),
+          start, activeSweep, stroke, track);
     }
+    if (activeSweep <= 0) return;
 
     // Active squiggle path
     final steps = math.max(48, (s.width * 1.2).round());
@@ -260,5 +270,6 @@ class _CircularWavyPainter extends CustomPainter {
       value != old.value ||
       active != old.active ||
       track != old.track ||
-      rotation != old.rotation;
+      rotation != old.rotation ||
+      amplitude != old.amplitude;
 }

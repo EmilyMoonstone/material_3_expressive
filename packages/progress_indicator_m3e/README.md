@@ -8,10 +8,12 @@
 - Linear shows two lanes (active above, track below) with fixed gap and end-dot, per table.
 
 **Linear variants**
-- `flatXS` — track 4, gap 4, dot Ø4, dotOffset 4, trailing 4
-- `flatS`  — track 8, gap 4, dot Ø4, dotOffset 2, trailing 8
-- `wavyM`  — track 4, wave amp 3, period 40, gap 4, dot Ø4, dotOffset 2, trailing 10
-- `wavyL`  — track 8, wave amp 3, period 40, gap 4, dot Ø4, dotOffset 2, trailing 14
+- `flatXS` — track 4, gap 4, dot Ø4
+- `flatS`  — track 8, gap 4, dot Ø4
+- `wavyM`  — track 4, wave amp 3, period 40, gap 4, dot Ø4
+- `wavyL`  — track 8, wave amp 3, period 40, gap 4, dot Ø4
+
+The rounded ends sit inside the widget's bounds on both sides. `inset` adds horizontal space outside them, on both sides.
 
 
 ---
