@@ -73,6 +73,8 @@ LinearSpec specForLinear({
         ),
     };
 
+/// Gap between the rounded ends of the active stroke and the track.
+const double progressTrackGap = 4;
 
 /// Duration of the wave amplitude change (Compose MotionTokens.DurationLong2).
 const Duration waveAmplitudeDuration = Duration(milliseconds: 500);
